@@ -1,0 +1,1154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulate route with hazards — Datum</title>
+<meta name="description" content="Datum's flight preview: your trip simulated — takeoff, climb, cruise, descent, landing — with journey estimates and ETA per leg, plus severe-weather hazard flags. A planning aid, not a substitute for an official preflight briefing.">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://datumwb.app/flight">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Simulate route with hazards — Datum">
+<meta property="og:description" content="Your trip simulated: takeoff, climb, cruise, descent, landing, with per-leg times, fuel, ETAs, and severe-weather hazard flags.">
+<meta property="og:url" content="https://datumwb.app/flight">
+<meta property="og:site_name" content="Datum">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Simulate route with hazards — Datum">
+<meta name="twitter:description" content="Your trip simulated: takeoff, climb, cruise, descent, landing, with per-leg times, fuel, ETAs, and severe-weather hazard flags.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebPage","name":"Simulate route with hazards","url":"https://datumwb.app/flight","description":"A standalone flight-profile preview for Datum: altitude-vs-distance simulation, per-leg journey estimates and ETAs, and severe-weather hazard flags.","isPartOf":{"@type":"WebApplication","name":"Datum","url":"https://datumwb.app/"},"inLanguage":"en"}
+</script>
+<style>
+:root{
+  --bg:#F7F2DF; --surface:#FFFDF4; --surface2:#F1EAD3; --line:#D9CCA4;
+  --ink:#26261F; --muted:#6E6450; --faint:#A2936F;
+  --accent:#1E5AA8; --accent-ink:#1E5AA8; --accent-soft:#E4EBF6;
+  --magenta:#C2185B;
+  --ok:#15803d; --ok-soft:#e7f6ec; --bad:#b91c1c; --bad-soft:#fdecec;
+  --warn:#b45309; --warn-soft:#fdf3e3;
+  --chart-grid:#E0D5AC; --chart-line:#1E5AA8;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#131720; --surface:#1C2331; --surface2:#242E42; --line:#35445E;
+    --ink:#F2EDDA; --muted:#B9C2D2; --faint:#8494AB;
+    --accent:#6FA8DC; --accent-ink:#A9CCF2; --accent-soft:#1E2C44;
+    --magenta:#F06292;
+    --ok:#4ade80; --ok-soft:#12301d; --bad:#f87171; --bad-soft:#381515;
+    --warn:#fbbf24; --warn-soft:#2C2313;
+    --chart-grid:#2C3A54; --chart-line:#6FA8DC;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16.5px;line-height:1.55}
+a{color:var(--accent)}
+a:visited{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header.top{background-color:#EFE8CF;background-image:linear-gradient(100deg,rgba(247,242,223,.93) 0%,rgba(247,242,223,.82) 42%,rgba(247,242,223,.55) 74%,rgba(247,242,223,.44) 100%);color:var(--ink);margin:0;padding:26px 16px 22px;border-bottom:3px solid var(--magenta)}
+@media (prefers-color-scheme: dark){header.top{background-color:#1C2331;background-image:none}}
+header.top .inner{max-width:900px;margin:0 auto}
+header.top h1{margin:0;font-size:32px;line-height:1.15;letter-spacing:-.01em}
+header.top h1 .wb{font-size:.52em;font-weight:600;letter-spacing:.03em;text-transform:none;white-space:nowrap;color:var(--magenta)}
+header.top p{margin:8px 0 0;font-size:16px;color:var(--muted);max-width:680px}
+header.top .cta{margin-top:16px}
+.btn{display:inline-block;background:var(--accent);color:#fff !important;text-decoration:none;font-weight:700;font-size:15.5px;padding:11px 18px;border-radius:9px;border:none;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--accent) !important;border:1.5px solid var(--accent)}
+.btn.small{padding:7px 12px;font-size:14px}
+.btn:disabled{opacity:.55;cursor:default}
+main{max-width:900px;margin:0 auto;padding:8px 16px 48px}
+section{margin-top:34px}
+h2{font-size:24px;line-height:1.25;margin:0 0 10px;padding-top:6px}
+h2 .num{color:var(--accent)}
+h3{font-size:18.5px;margin:24px 0 6px}
+p{margin:0 0 12px}
+ul,ol{margin:0 0 12px;padding-left:24px}
+li{margin:0 0 8px}
+table{border-collapse:collapse;width:100%;margin:12px 0 16px;font-size:15px;background:var(--surface)}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--surface2);font-size:13px;text-transform:uppercase;letter-spacing:.05em}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tr.total td{font-weight:700;background:var(--accent-soft)}
+.disclaimer{background:var(--bad-soft);border:1.5px solid var(--bad);border-radius:12px;padding:14px 16px;margin:22px 0}
+.disclaimer h2{margin:0 0 6px;font-size:18px;color:var(--bad)}
+.disclaimer p{margin:0 0 8px}
+.disclaimer p:last-child{margin-bottom:0}
+.callout{background:var(--surface);border:1.5px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:12px 16px;margin:16px 0}
+.callout p:last-child{margin-bottom:0}
+.card{background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:16px 18px;margin:16px 0}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px 18px}
+.controls .field label{display:block;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:4px}
+.controls .field input{width:100%;font:inherit;padding:9px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.controls .field .hint{font-size:13px;color:var(--muted);margin-top:4px}
+.controls .actions{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.summaryline{font-size:15.5px;color:var(--muted)}
+.summaryline strong{color:var(--ink)}
+.flag{display:inline-block;font-weight:700;font-size:13.5px;padding:3px 10px;border-radius:999px;border:1.5px solid;margin:1px 2px 1px 0;white-space:nowrap}
+.flag.green{background:var(--ok-soft);color:var(--ok);border-color:var(--ok)}
+.flag.amber{background:var(--warn-soft);color:var(--warn);border-color:var(--warn)}
+.flag.red{background:var(--bad-soft);color:var(--bad);border-color:var(--bad)}
+.flag.grey{background:var(--surface2);color:var(--muted);border-color:var(--faint)}
+.chartwrap{background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:14px 14px 8px;margin:16px 0}
+.chartwrap svg{width:100%;height:auto;display:block}
+.chartwrap .phasebar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:6px 2px 10px}
+.chartwrap .phasebar .phase{font-weight:800;font-size:16px}
+.chartwrap .phasebar .phase small{display:block;font-weight:600;font-size:13px;color:var(--muted)}
+.chartwrap input[type=range]{flex:1;min-width:140px;accent-color:var(--accent)}
+.chartwrap .chartnote{font-size:13px;color:var(--muted);margin:4px 2px 8px}
+/* Aerial map + side profile, side by side on desktop, stacked on phone
+   (same responsive pattern as the app's Airplane index). */
+.views{display:grid;grid-template-columns:1fr 1.15fr;gap:16px;align-items:stretch;margin:16px 0}
+.views .chartwrap{margin:0}
+.mapwrap{background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:14px 14px 8px;position:relative}
+#routeMap{height:340px;border-radius:8px;overflow:hidden;background:var(--surface2);z-index:0}
+#routeMap.leaflet-container{font:inherit}
+.mapwrap .map-phase{position:absolute;top:22px;left:22px;z-index:500;background:var(--surface);border:1.5px solid var(--line);border-radius:999px;padding:4px 12px;font-weight:700;font-size:13.5px;box-shadow:0 1px 4px rgba(0,0,0,.18);pointer-events:none}
+.mapwrap .map-phase small{font-weight:600;color:var(--muted)}
+.map-plane{background:none;border:none}
+.map-plane-icon{width:26px;height:26px}
+.leaflet-tooltip.map-tip{background:var(--surface);border:1px solid var(--line);color:var(--ink);font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.18)}
+.leaflet-tooltip.map-tip:before{display:none}
+@media (max-width:920px){.views{grid-template-columns:1fr}}
+@media (max-width:640px){#routeMap{height:300px}}
+details.wxraw{margin:8px 0}
+details.wxraw summary{cursor:pointer;font-weight:700;color:var(--accent)}
+details.wxraw pre{background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;white-space:pre-wrap;word-break:break-word;font-size:13.5px;margin:8px 0 0}
+footer{border-top:3px solid var(--magenta);padding:22px 16px 34px;color:var(--muted);font-size:14.5px}
+footer .inner{max-width:900px;margin:0 auto}
+footer p{margin:0 0 8px}
+@media (max-width:640px){.controls{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="inner">
+    <h1>Simulate route with hazards</h1>
+    <p>Your trip, simulated — takeoff, climb, cruise, descent, landing — with journey estimates and an ETA for every leg, and severe-weather hazard flags along the route.</p>
+    <div class="cta"><a class="btn" href="https://datumwb.app/">Open the calculator &rarr;</a></div>
+  </div>
+</header>
+
+<main>
+
+<div class="disclaimer" role="note">
+  <h2>Planning aid — not a briefing</h2>
+  <p><strong>Everything on this page is an estimate.</strong> Times, fuel, and ETAs are worked out from the profile's typical cruise speed and fuel flow, a sea-level climb rate, and a 500 fpm descent assumption — not from your POH performance charts for the day's conditions.</p>
+  <p><strong>This is NOT a substitute for an official preflight briefing.</strong> Always get an official briefing (1800wxbrief.com or 1-800-WX-BRIEF), check NOTAMs, and verify performance against the POH / AFM for your aircraft and conditions before flying. Your airplane's own POH / AFM and its weighing record govern, always.</p>
+</div>
+
+<section id="trip">
+  <h2><span class="num">1 ·</span> Your trip</h2>
+  <p class="summaryline" id="tripSummary">Loading trip…</p>
+
+  <div class="card">
+    <div class="controls">
+      <div class="field">
+        <label for="inAlt">Cruise altitude (ft)</label>
+        <input type="number" id="inAlt" value="5000" min="500" max="45000" step="500">
+        <div class="hint">Climb and descent are worked out from this altitude.</div>
+      </div>
+      <div class="field">
+        <label for="inDep">Departure time</label>
+        <input type="datetime-local" id="inDep">
+        <div class="hint">ETAs are counted forward from here, in your local time.</div>
+      </div>
+      <div class="field">
+        <label for="inClimb">Climb rate (fpm)</label>
+        <input type="number" id="inClimb" value="730" min="100" max="6000" step="10">
+        <div class="hint" id="climbSrc">Cessna 172S POH — best rate of climb at sea level, max gross. Editable.</div>
+      </div>
+      <div class="actions">
+        <button class="btn" id="refreshWxBtn" type="button">Refresh weather</button>
+        <span class="summaryline" id="wxStatus">Weather not fetched yet.</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="profile">
+  <h2><span class="num">2 ·</span> Flight profile</h2>
+  <p>Altitude against distance for the whole trip, with the same flight from above. The plane flies the profile when you press play — takeoff roll, climb, cruise, descent, landing, then the next leg — and the plane marker on the aerial map moves with it.</p>
+  <div class="views">
+    <div class="mapwrap">
+      <div id="routeMap" role="img" aria-label="Aerial route map"></div>
+      <div class="map-phase" id="mapPhase">Ready</div>
+      <p class="chartnote" id="routeMapNote">Loading aerial map…</p>
+    </div>
+    <div class="chartwrap">
+    <div class="phasebar">
+      <button class="btn small" id="playBtn" type="button">▶ Play flight</button>
+      <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Scrub through the flight">
+      <span class="phase" id="phaseLabel">Ready<small>Press play to fly the trip</small></span>
+    </div>
+    <svg id="profSvg" viewBox="0 0 900 340" role="img" aria-label="Altitude against distance chart for the trip"></svg>
+    <p class="chartnote">Schematic — not to scale. Takeoff and landing rolls are drawn wider than real life so you can see them; the climb and descent slopes use the climb rate and the 500 fpm descent assumption. Stops are marked where the profile touches the ground.</p>
+    </div>
+  </div>
+</section>
+
+<section id="journey">
+  <h2><span class="num">3 ·</span> Journey estimates</h2>
+  <p>Per leg, in still air unless a wind is shown. Times and fuel are estimates — see <a href="#how">how the numbers are worked out</a>.</p>
+  <div style="overflow-x:auto">
+  <table id="journeyTable">
+    <thead><tr><th>Leg</th><th>Route</th><th class="num">Distance</th><th class="num">Time</th><th class="num">Fuel used</th><th class="num">Fuel remaining</th><th>ETA</th><th>Hazards</th></tr></thead>
+    <tbody id="journeyBody"><tr><td colspan="8">Working out the trip…</td></tr></tbody>
+  </table>
+  </div>
+  <p id="journeyNote" class="summaryline"></p>
+</section>
+
+<section id="weather">
+  <h2><span class="num">4 ·</span> Weather &amp; hazards</h2>
+  <p>Live data from the National Weather Service (aviationweather.gov): convective SIGMETs and icing / turbulence AIRMETs whose areas cross your route corridor, plus the destination TAF at your ETA. If live weather cannot be fetched, the hazard flags say so — the estimates above still stand, as still-air figures.</p>
+  <div id="hazardList"><p class="summaryline">Fetching weather…</p></div>
+  <details class="wxraw" id="wxRawBox">
+    <summary>Raw weather reports</summary>
+    <div id="wxRaw"><p class="summaryline">Nothing fetched yet.</p></div>
+  </details>
+</section>
+
+<section id="how">
+  <h2><span class="num">5 ·</span> How the numbers are worked out</h2>
+  <ul>
+    <li><strong>Leg distance</strong> — great-circle distance between the two airports, from the coordinates the calculator resolved when you opened this page. If an airport code could not be resolved, the leg's distance is estimated from the calculator's planned burn instead, and the table says so.</li>
+    <li><strong>Leg time</strong> — distance ÷ groundspeed. Groundspeed is the profile's cruise speed (KTAS), adjusted for the wind aloft at cruise altitude when it is available; otherwise still air, and the table says "still air".</li>
+    <li><strong>Wind aloft</strong> — Open-Meteo forecast winds at the pressure level nearest your cruise altitude (850&nbsp;hPa ≈ 5,000&nbsp;ft, 700&nbsp;hPa ≈ 10,000&nbsp;ft, 500&nbsp;hPa ≈ 18,000&nbsp;ft), at the leg midpoint, for the hour nearest the middle of the leg. Only the along-track (headwind / tailwind) component changes the time; crosswind is ignored for time.</li>
+    <li><strong>Climb</strong> — climb time = cruise altitude ÷ the climb rate below (best rate of climb, sea level, max gross weight, from the POH or the published spec). The sea-level rate is used for the whole climb, which is a simplification — the real rate falls with altitude, so a real climb takes a little longer. Climb distance = climb time × groundspeed.</li>
+    <li><strong>Descent</strong> — no POH publishes a standard descent rate, so this page assumes <strong>500 fpm</strong>, labelled as an assumption. Descent time = cruise altitude ÷ 500 fpm; descent distance = descent time × groundspeed.</li>
+    <li><strong>Fuel</strong> — every phase burns at the profile's cruise fuel flow (the calculator has no separate climb fuel-flow figure; real climb flow is higher, so climb fuel here is a low estimate). Fuel used = total time × fuel flow. Fuel remaining = fuel on board at departure minus fuel used so far. The 45-minute reserve (or your calculator's reserve setting) is shown in the table note — landing below it is flagged.</li>
+    <li><strong>Short legs</strong> — if a leg is too short to reach your cruise altitude, the profile tops out at the highest altitude the leg allows, and the table says the cruise altitude was not reached.</li>
+    <li><strong>ETA</strong> — departure time plus the estimated times, in your local time. ETAs move if you change the departure time or the cruise altitude.</li>
+    <li><strong>Hazard flags</strong> — a SIGMET or AIRMET flags a leg when its area comes within 15 nm of the route, and its altitude band overlaps your flight (surface to cruise altitude). Convective SIGMETs and severe icing / turbulence are red; moderate icing / turbulence, mountain obscuration, and IFR AIRMETs are amber. The destination TAF at your ETA is read as VFR (green), MVFR (amber), or IFR / LIFR (red).</li>
+  </ul>
+</section>
+
+<section id="climb-rates">
+  <h2><span class="num">6 ·</span> Climb rates used</h2>
+  <p>Best rate of climb (Vy) at sea level, max gross weight, standard day — the rate this page climbs at. Figures marked <strong>~</strong> are approximations: the published figures for that type disagree, or the figure comes from a POH climb chart rather than a spec table. Your aircraft's own POH governs.</p>
+  <div style="overflow-x:auto">
+  <table>
+    <thead><tr><th>Aircraft</th><th class="num">Climb (fpm)</th><th>Source</th></tr></thead>
+    <tbody>
+      <tr><td>Cessna 152</td><td class="num">715</td><td>Cessna 152 POH</td></tr>
+      <tr><td>Cessna 172S Skyhawk SP</td><td class="num">730</td><td>Cessna 172S POH</td></tr>
+      <tr><td>Cessna 182T Skylane</td><td class="num">924</td><td>Cessna 182T POH</td></tr>
+      <tr><td>Cessna 206 Stationair (206H)</td><td class="num">990</td><td>AOPA 206H spec: 988 fpm; BriefingPal POH-derived: 990 fpm</td></tr>
+      <tr><td>Cessna T210N Turbo Centurion</td><td class="num">930</td><td>BriefingPal POH-derived; published spec sheets agree</td></tr>
+      <tr><td>Piper PA-28-161 Warrior II</td><td class="num">~ 670</td><td>BriefingPal POH climb-chart read at MTOW, ISA; spec tables say 710 fpm</td></tr>
+      <tr><td>Piper PA-28-181 Archer</td><td class="num">667</td><td>AOPA 1995 Archer III spec sheet</td></tr>
+      <tr><td>Piper PA-28R-201 Arrow III</td><td class="num">~ 840</td><td>BriefingPal POH climb-chart read 840 fpm; published spec sheets say 831 fpm</td></tr>
+      <tr><td>Piper PA-32 Saratoga</td><td class="num">~ 1,050</td><td>Plane &amp; Pilot 1998 PA-32-301: 1,057 fpm; Saratoga variants range 990–1,110 fpm</td></tr>
+      <tr><td>Piper PA-34-220T Seneca V</td><td class="num">~ 1,460</td><td>AOPA spec sheets: 1,455–1,460 fpm</td></tr>
+      <tr><td>Cirrus SR20 G6</td><td class="num">781</td><td>Cirrus published spec (215 hp)</td></tr>
+      <tr><td>Cirrus SR22</td><td class="num">1,270</td><td>AOPA spec; SR22 G6 POH (early G1: 1,400 fpm at 3,400 lb)</td></tr>
+      <tr><td>Diamond DA40 Star (-180)</td><td class="num">1,070</td><td>Diamond DA40-180 spec sheet</td></tr>
+      <tr><td>Diamond DA42 NG (base AFM, 4,189 lb)</td><td class="num">~ 1,150</td><td>Published figures at 4,189 lb range 1,050–1,180 fpm (AOPA 1,180; Diamond 1,090)</td></tr>
+      <tr><td>Beechcraft Bonanza A36</td><td class="num">~ 1,210</td><td>Late IO-550-B (300 hp): 1,208–1,210 fpm; early 285 hp: 1,030 fpm</td></tr>
+      <tr><td>Beechcraft Baron 58</td><td class="num">1,720</td><td>BriefingPal POH-derived (1984–2005, IO-550-C, 5,500 lb)</td></tr>
+      <tr><td>Mooney M20J</td><td class="num">~ 1,030</td><td>Manufacturer spec 1,030 fpm; BriefingPal POH-chart read 860 fpm — the two disagree</td></tr>
+      <tr><td>Van's RV-7</td><td class="num">1,650</td><td>Van's published, 180 hp at gross 1,800 lb</td></tr>
+      <tr><td>Van's RV-10</td><td class="num">1,450</td><td>Van's published, 260 hp at gross 2,700 lb</td></tr>
+      <tr><td>Bombardier Learjet 60</td><td class="num">4,500</td><td>Learjet 60 AFM</td></tr>
+      <tr><td>McDonnell Douglas MD-11F</td><td class="num">~ 2,000</td><td>EUROCONTROL Aircraft Performance Database: initial climb to 5,000 ft — not a POH sea-level maximum</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<div class="disclaimer" role="note">
+  <h2>Disclaimer</h2>
+  <p>Datum's profiles use typical / sample figures from published POH and AFM data. Your airplane's own POH / AFM and its weighing record govern. Always verify empty weight and CG, and every result — including these flight-profile estimates — against the POH / AFM for your aircraft and conditions before flying, and always get an official preflight briefing. Datum is a planning aid, not a substitute for the POH, and not a substitute for a proper preflight.</p>
+</div>
+
+</main>
+
+<footer>
+  <div class="inner">
+    <p><a href="https://datumwb.app/">Back to the Datum calculator</a> · <a href="https://buy.stripe.com/28E4gzcaZeSo7rK6eT4ow00">Support Datum — $10</a></p>
+    <p>Questions? Email <a href="mailto:support@datumwb.app">support@datumwb.app</a></p>
+    <p>Datum — Aircraft Weight &amp; Balance. Figures are typical / sample POH values; your aircraft's POH / AFM and weighing record govern.</p>
+  </div>
+</footer>
+
+<script>
+"use strict";
+/* ================= data ================= */
+/* Best rate of climb (Vy), sea level, max gross weight, standard day.
+   "~" marks an approximation — see the climb-rate table on this page. */
+var CLIMB = {
+  c152:{fpm:715, approx:false, src:"Cessna 152 POH — best rate of climb at sea level, max gross."},
+  c172s:{fpm:730, approx:false, src:"Cessna 172S POH — best rate of climb at sea level, max gross."},
+  c182t:{fpm:924, approx:false, src:"Cessna 182T POH — best rate of climb at sea level, max gross."},
+  c206:{fpm:990, approx:false, src:"AOPA 206H spec 988 fpm; BriefingPal POH-derived 990 fpm."},
+  t210n:{fpm:930, approx:false, src:"BriefingPal POH-derived; published spec sheets agree."},
+  pa28w:{fpm:670, approx:true, src:"BriefingPal POH climb-chart read at MTOW, ISA (~). Spec tables say 710 fpm."},
+  pa28:{fpm:667, approx:false, src:"AOPA 1995 Archer III spec sheet."},
+  pa28r:{fpm:840, approx:true, src:"BriefingPal POH climb-chart read 840 fpm (~). Published spec sheets say 831 fpm."},
+  pa32:{fpm:1050, approx:true, src:"Plane & Pilot 1998 PA-32-301: 1,057 fpm (~). Saratoga variants range 990–1,110 fpm."},
+  pa34:{fpm:1460, approx:true, src:"AOPA spec sheets: 1,455–1,460 fpm (~)."},
+  sr20:{fpm:781, approx:false, src:"Cirrus published spec, SR20 G6 (215 hp)."},
+  sr22:{fpm:1270, approx:false, src:"AOPA spec; SR22 G6 POH."},
+  da40:{fpm:1070, approx:false, src:"Diamond DA40-180 spec sheet."},
+  da42:{fpm:1150, approx:true, src:"Published figures at 4,189 lb range 1,050–1,180 fpm (~) — AOPA 1,180; Diamond 1,090."},
+  a36:{fpm:1210, approx:true, src:"Late IO-550-B (300 hp): 1,208–1,210 fpm (~). Early 285 hp: 1,030 fpm."},
+  be58:{fpm:1720, approx:false, src:"BriefingPal POH-derived (1984–2005, IO-550-C, 5,500 lb)."},
+  m20j:{fpm:1030, approx:true, src:"Manufacturer spec 1,030 fpm (~). BriefingPal POH-chart read 860 fpm — the two disagree."},
+  rv7:{fpm:1650, approx:false, src:"Van's published, 180 hp at gross 1,800 lb."},
+  rv10:{fpm:1450, approx:false, src:"Van's published, 260 hp at gross 2,700 lb."},
+  lj60:{fpm:4500, approx:false, src:"Learjet 60 AFM."},
+  md11f:{fpm:2000, approx:true, src:"EUROCONTROL Aircraft Performance Database: initial climb to 5,000 ft (~). Not a POH sea-level maximum."},
+  custom:{fpm:700, approx:true, src:"Default assumption for a Custom aircraft (~) — edit to your POH figure."}
+};
+var DESCENT_FPM = 500; /* assumption — no POH publishes a standard descent rate */
+var HAZARD_BUFFER_NM = 15;
+
+/* Default trip when the page is opened with no trip data:
+   Cessna 172S, default load, KJFK -> KBOS. */
+var DEFAULT_TRIP = {
+  v:1, profile:"c172s", name:"Cessna 172S Skyhawk SP",
+  cruiseKt:124, fuelFlow:10, fuelPPG:6, reserveMin:45, towLb:2083, fuelGal:40,
+  legs:[{from:"KJFK", to:"KBOS", fLat:40.6398, fLon:-73.7789, tLat:42.3656, tLon:-71.0096, burnGal:10}]
+};
+
+/* ================= helpers ================= */
+function $(id){ return document.getElementById(id); }
+function num(v){ var n = parseFloat(v); return isNaN(n) ? 0 : n; }
+function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function fmt(n,d){ return Number(n).toLocaleString("en-US",{minimumFractionDigits:(d||0), maximumFractionDigits:(d||0)}); }
+function fmtDur(hrs){
+  if (!(hrs>=0)) return "—";
+  var m = Math.round(hrs*60);
+  var h = Math.floor(m/60), mm = m%60;
+  return h>0 ? h+"h "+(mm<10?"0":"")+mm+"m" : mm+"m";
+}
+function fmtETA(date, depDate){
+  if (!date) return "—";
+  var sameDay = date.toDateString() === depDate.toDateString();
+  var t = date.toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
+  if (sameDay) return t;
+  return date.toLocaleDateString([], {month:"short", day:"numeric"})+" "+t;
+}
+function haversineNm(lat1, lon1, lat2, lon2){
+  var R = 3440.065, rad = Math.PI/180;
+  var dLat = (lat2-lat1)*rad, dLon = (lon2-lon1)*rad;
+  var s = Math.sin(dLat/2)*Math.sin(dLat/2) + Math.cos(lat1*rad)*Math.cos(lat2*rad)*Math.sin(dLon/2)*Math.sin(dLon/2);
+  return 2*R*Math.asin(Math.min(1, Math.sqrt(s)));
+}
+function courseDeg(lat1, lon1, lat2, lon2){
+  var rad = Math.PI/180, dLon = (lon2-lon1)*rad;
+  var y = Math.sin(dLon)*Math.cos(lat2*rad);
+  var x = Math.cos(lat1*rad)*Math.sin(lat2*rad) - Math.sin(lat1*rad)*Math.cos(lat2*rad)*Math.cos(dLon);
+  return (Math.atan2(y, x)/rad + 360) % 360;
+}
+/* Great-circle interpolation: point f (0..1) of the way from a to b. */
+function gcPoint(lat1, lon1, lat2, lon2, f){
+  var rad = Math.PI/180;
+  function vec(la, lo){ la*=rad; lo*=rad; return [Math.cos(la)*Math.cos(lo), Math.cos(la)*Math.sin(lo), Math.sin(la)]; }
+  var v1 = vec(lat1, lon1), v2 = vec(lat2, lon2);
+  var dot = Math.max(-1, Math.min(1, v1[0]*v2[0]+v1[1]*v2[1]+v1[2]*v2[2]));
+  var om = Math.acos(dot);
+  if (om < 1e-9) return {lat:lat1, lon:lon1};
+  var s1 = Math.sin((1-f)*om)/Math.sin(om), s2 = Math.sin(f*om)/Math.sin(om);
+  var x = s1*v1[0]+s2*v2[0], y = s1*v1[1]+s2*v2[1], z = s1*v1[2]+s2*v2[2];
+  return {lat: Math.atan2(z, Math.sqrt(x*x+y*y))/rad, lon: Math.atan2(y, x)/rad};
+}
+function pointInPolygon(lat, lon, poly){
+  var inside = false;
+  for (var i=0, j=poly.length-1; i<poly.length; j=i++){
+    var xi = poly[i].lon, yi = poly[i].lat, xj = poly[j].lon, yj = poly[j].lat;
+    if (((yi>lat)!==(yj>lat)) && (lon < (xj-xi)*(lat-yi)/(yj-yi)+xi)) inside = !inside;
+  }
+  return inside;
+}
+/* Distance in nm from a point to a polygon (flat-earth approximation,
+   good for the short distances this is used for). */
+function distToPolygonNm(lat, lon, poly){
+  var cosLat = Math.cos(lat*Math.PI/180);
+  function xy(p){ return [ (p.lon-lon)*60*cosLat, (p.lat-lat)*60 ]; }
+  var best = Infinity;
+  for (var i=0; i<poly.length; i++){
+    var a = xy(poly[i]), b = xy(poly[(i+1)%poly.length]);
+    var dx = b[0]-a[0], dy = b[1]-a[1];
+    var len2 = dx*dx+dy*dy;
+    var t = len2 ? Math.max(0, Math.min(1, (-a[0]*dx - a[1]*dy)/len2)) : 0;
+    var px = a[0]+t*dx, py = a[1]+t*dy;
+    var d = Math.sqrt(px*px+py*py);
+    if (d<best) best = d;
+  }
+  return best;
+}
+/* Flight category from visibility (sm) and ceiling (ft, null = no ceiling). */
+function flightCat(visSm, ceilingFt){
+  if (visSm < 1 || (ceilingFt!=null && ceilingFt < 500)) return "LIFR";
+  if (visSm < 3 || (ceilingFt!=null && ceilingFt < 1000)) return "IFR";
+  if (visSm <= 5 || (ceilingFt!=null && ceilingFt <= 3000)) return "MVFR";
+  return "VFR";
+}
+function catClass(cat){ return cat==="VFR" ? "green" : (cat==="MVFR" ? "amber" : "red"); }
+function parseVisib(v){
+  if (v==null) return null;
+  var s = String(v).trim();
+  if (s==="") return null;
+  if (s.charAt(0)==="P") s = s.slice(1);
+  if (s.charAt(0)==="M") return 0.25;
+  var plus = s.charAt(s.length-1)==="+";
+  if (plus) s = s.slice(0,-1);
+  if (s.indexOf("/")>=0){ var p=s.split("/"); var n=parseFloat(p[0])/parseFloat(p[1]); return isNaN(n)?null:n; }
+  var n2 = parseFloat(s);
+  return isNaN(n2)?null:n2;
+}
+function ceilingFromClouds(clouds){
+  if (!clouds || !clouds.length) return null;
+  var c = null;
+  clouds.forEach(function(cl){
+    if ((cl.cover==="BKN" || cl.cover==="OVC") && cl.base!=null){
+      var b = num(cl.base);
+      if (c==null || b<c) c = b;
+    }
+  });
+  return c;
+}
+/* Parse a raw METAR/TAF text fragment for visibility + ceiling. */
+function parseRawWx(raw){
+  if (!raw) return {vis:null, ceil:null};
+  var vis = null, m = raw.match(/\b(?:M)?(\d+(?:\/\d+)?|\d+\.\d+)?SM\b/) || raw.match(/\bP(\d+)SM\b/);
+  if (raw.match(/\bP6SM\b/)) vis = 6;
+  else if (m){ var v = m[1]; if (v && v.indexOf("/")>=0){ var p=v.split("/"); vis = parseFloat(p[0])/parseFloat(p[1]); } else if (v) vis = parseFloat(v); if (vis!=null && isNaN(vis)) vis = null; if (raw.charAt(raw.indexOf(m[0]))==="M" && vis!=null) vis = Math.min(vis, 0.25); }
+  else { var m2 = raw.match(/\b(\d{4})\b/); if (m2){ var n = parseInt(m2[1],10); if (n>=0 && n<=9999) vis = n>=9999 ? 6 : n*0.000621371; } }
+  var ceil = null;
+  var vv = raw.match(/\bVV(\d{3})\b/);
+  if (vv) ceil = parseInt(vv[1],10)*100;
+  else {
+    var re = /\b(BKN|OVC)(\d{3})\b/g, cm;
+    while ((cm = re.exec(raw))){ var b = parseInt(cm[2],10)*100; if (ceil==null || b<ceil) ceil = b; }
+  }
+  return {vis:vis, ceil:ceil};
+}
+
+/* ================= trip input ================= */
+function parseTripParam(){
+  var q = null;
+  try { q = new URLSearchParams(location.search).get("trip"); } catch (e) {}
+  if (!q) return null;
+  if (q === "ls"){
+    try { var s = localStorage.getItem("datum.flightTrip.v1"); return s ? JSON.parse(s) : null; }
+    catch (e) { return null; }
+  }
+  try {
+    var b64 = q.replace(/-/g,"+").replace(/_/g,"/");
+    while (b64.length % 4) b64 += "=";
+    return JSON.parse(decodeURIComponent(escape(atob(b64))));
+  } catch (e) { return null; }
+}
+var trip = parseTripParam() || JSON.parse(JSON.stringify(DEFAULT_TRIP));
+if (!trip.legs || !trip.legs.length) trip = JSON.parse(JSON.stringify(DEFAULT_TRIP));
+trip.cruiseKt = num(trip.cruiseKt) || 124;
+trip.fuelFlow = num(trip.fuelFlow) || 10;
+trip.fuelGal = (trip.fuelGal==null ? null : num(trip.fuelGal));
+trip.reserveMin = (trip.reserveMin==null ? 45 : num(trip.reserveMin));
+trip.legs.forEach(function(l){
+  l.from = (l.from||"").toUpperCase(); l.to = (l.to||"").toUpperCase();
+  l.burnGal = num(l.burnGal);
+});
+
+var state = {
+  cruiseAlt: 5000,
+  depMs: Date.now(),
+  climbFpm: (CLIMB[trip.profile] || CLIMB.custom).fpm,
+  wx: null,          /* {metar:{}, taf:{}, airsigmet:[], gairmet:[], fetchedAt, awcOk, fallbackUsed, note} */
+  winds: {},         /* leg index -> {gs, headwindKt, level, stillAir} */
+  computed: null
+};
+
+/* ================= leg math ================= */
+function computeTrip(){
+  var legs = [], cumHrs = 0, cumGal = 0, cumNm = 0;
+  var fuelStart = trip.fuelGal;
+  trip.legs.forEach(function(l, i){
+    var hasCoords = (l.fLat!=null && l.fLon!=null && l.tLat!=null && l.tLon!=null);
+    var distNm = 0, distEstimated = false, course = null;
+    if (hasCoords){
+      distNm = haversineNm(l.fLat, l.fLon, l.tLat, l.tLon);
+      course = courseDeg(l.fLat, l.fLon, l.tLat, l.tLon);
+    } else if (l.burnGal>0 && trip.fuelFlow>0){
+      distNm = l.burnGal / trip.fuelFlow * trip.cruiseKt; /* still-air distance implied by the planned burn */
+      distEstimated = true;
+    }
+    var w = state.winds[i];
+    var gs = trip.cruiseKt, stillAir = true, headwindKt = null, windLevel = null;
+    if (w && w.gs){ gs = w.gs; stillAir = false; headwindKt = w.headwindKt; windLevel = w.level; }
+    if (!(gs>0)) gs = trip.cruiseKt;
+    /* Peak altitude: full cruise altitude unless the leg is too short. */
+    var peakAlt = state.cruiseAlt, reachedCruise = true;
+    var climbHrsFull = state.cruiseAlt / state.climbFpm / 60;
+    var descHrsFull = state.cruiseAlt / DESCENT_FPM / 60;
+    if (distNm>0 && (climbHrsFull + descHrsFull) * gs > distNm){
+      peakAlt = distNm * 60 / (gs * (1/state.climbFpm + 1/DESCENT_FPM));
+      reachedCruise = false;
+    }
+    var climbHrs = peakAlt / state.climbFpm / 60;
+    var descHrs = peakAlt / DESCENT_FPM / 60;
+    var climbNm = climbHrs * gs, descNm = descHrs * gs;
+    var cruiseNm = Math.max(0, distNm - climbNm - descNm);
+    var cruiseHrs = cruiseNm / gs;
+    var totalHrs = climbHrs + cruiseHrs + descHrs;
+    var totalGal = totalHrs * trip.fuelFlow;
+    cumHrs += totalHrs; cumGal += totalGal; cumNm += distNm;
+    legs.push({
+      i:i, from:l.from, to:l.to, distNm:distNm, distEstimated:distEstimated, course:course,
+      gs:gs, stillAir:stillAir, headwindKt:headwindKt, windLevel:windLevel,
+      peakAlt:peakAlt, reachedCruise:reachedCruise,
+      climbHrs:climbHrs, cruiseHrs:cruiseHrs, descHrs:descHrs, climbNm:climbNm, descNm:descNm, cruiseNm:cruiseNm,
+      totalHrs:totalHrs, totalGal:totalGal,
+      fuelStartGal:(fuelStart==null?null:fuelStart-cumGal+totalGal), fuelEndGal:(fuelStart==null?null:fuelStart-cumGal),
+      etaMs: state.depMs + cumHrs*3600*1000, startNm:cumNm-distNm, endNm:cumNm,
+      midLat:(hasCoords? gcPoint(l.fLat,l.fLon,l.tLat,l.tLon,0.5).lat : null),
+      midLon:(hasCoords? gcPoint(l.fLat,l.fLon,l.tLat,l.tLon,0.5).lon : null),
+      hasCoords:hasCoords
+    });
+  });
+  var reserveGal = trip.reserveMin/60 * trip.fuelFlow;
+  state.computed = { legs:legs, totalNm:cumNm, totalHrs:cumHrs, totalGal:cumGal,
+    fuelEnd:(fuelStart==null?null:fuelStart-cumGal), reserveGal:reserveGal };
+  return state.computed;
+}
+
+/* ================= rendering ================= */
+function renderSummary(){
+  var c = state.computed;
+  var bits = [];
+  bits.push("<strong>"+esc(trip.name)+"</strong>");
+  if (trip.towLb) bits.push("takeoff weight "+fmt(trip.towLb)+" lb");
+  if (trip.fuelGal!=null) bits.push(fmt(trip.fuelGal,1)+" gal on board");
+  bits.push(fmt(c.totalNm,0)+" nm total");
+  bits.push("about "+fmtDur(c.totalHrs)+" en route");
+  bits.push("about "+fmt(c.totalGal,1)+" gal");
+  if (c.fuelEnd!=null) bits.push(fmt(c.fuelEnd,1)+" gal left at the end ("+fmt(c.reserveGal,1)+" gal reserve)");
+  bits.push("cruise "+fmt(state.cruiseAlt)+" ft");
+  $("tripSummary").innerHTML = bits.join(" · ") + ".";
+  var planned = 0; trip.legs.forEach(function(l){ planned += l.burnGal; });
+  $("journeyNote").innerHTML =
+    "Totals are estimates: <strong>"+fmt(c.totalNm,0)+" nm</strong>, <strong>"+fmtDur(c.totalHrs)+"</strong>, <strong>"+fmt(c.totalGal,1)+" gal</strong>" +
+    (c.fuelEnd!=null ? ", leaving <strong>"+fmt(c.fuelEnd,1)+" gal</strong> ("+fmt(c.reserveGal,1)+" gal reserve)" : "") +
+    (planned>0 ? ". The calculator's planned burn for this trip was "+fmt(planned,1)+" gal; this page's estimate is "+fmt(c.totalGal,1)+" gal." : ".") +
+    (state.computed.legs.some(function(l){ return l.stillAir; }) ? " Winds aloft were unavailable, so times are still-air." : " Winds aloft applied — see the per-leg wind note.");
+}
+
+function renderTable(){
+  var c = state.computed;
+  var rows = c.legs.map(function(l){
+    var hz = legHazardFlags(l);
+    var hzHtml = hz.length ? hz.map(function(f){ return '<span class="flag '+f.cls+'">'+esc(f.text)+'</span>'; }).join(" ") : '<span class="flag green">Clear</span>';
+    var windNote = l.stillAir ? "still air" : (l.headwindKt>=0 ? "headwind "+fmt(Math.abs(l.headwindKt),0)+" kt" : "tailwind "+fmt(Math.abs(l.headwindKt),0)+" kt");
+    var fuelEnd = l.fuelEndGal==null ? "—" : fmt(l.fuelEndGal,1)+" gal" + (l.fuelEndGal < c.reserveGal ? ' <span class="flag red">Below reserve</span>' : "");
+    var dist = l.distNm>0 ? fmt(l.distNm,0)+" nm" + (l.distEstimated ? " (est.)" : "") : "—";
+    var eta = fmtETA(new Date(l.etaMs), new Date(state.depMs));
+    return "<tr><td>"+(l.i+1)+"</td><td>"+esc(l.from||"?")+" → "+esc(l.to||"?")+
+      "<br><span style='color:var(--muted);font-size:13px'>GS "+fmt(l.gs,0)+" kt · "+windNote+
+      (l.reachedCruise ? "" : " · cruise alt not reached ("+fmt(l.peakAlt,0)+" ft)")+"</span></td>"+
+      "<td class='num'>"+dist+"</td><td class='num'>"+fmtDur(l.totalHrs)+"</td>"+
+      "<td class='num'>"+fmt(l.totalGal,1)+" gal</td><td class='num'>"+fuelEnd+"</td>"+
+      "<td>"+eta+"</td><td>"+hzHtml+"</td></tr>";
+  }).join("");
+  rows += "<tr class='total'><td></td><td>Total</td><td class='num'>"+fmt(c.totalNm,0)+" nm</td><td class='num'>"+fmtDur(c.totalHrs)+"</td><td class='num'>"+fmt(c.totalGal,1)+" gal</td><td class='num'>"+(c.fuelEnd==null?"—":fmt(c.fuelEnd,1)+" gal")+"</td><td>"+fmtETA(new Date(state.depMs + c.totalHrs*3600*1000), new Date(state.depMs))+"</td><td></td></tr>";
+  $("journeyBody").innerHTML = rows;
+}
+
+/* ================= chart ================= */
+var chart = { segments:[], pathEl:null, planeEl:null, totalNm:0, maxAlt:0, animT:0, playing:false, raf:null, durSec:30 };
+function buildChart(){
+  var c = state.computed;
+  var svg = $("profSvg");
+  var W = 900, H = 340, PL = 46, PR = 16, PT = 18, PB = 44;
+  var maxAlt = Math.max(1000, Math.ceil(state.cruiseAlt/1000)*1000);
+  var totalNm = Math.max(1, c.totalNm);
+  chart.totalNm = totalNm; chart.maxAlt = maxAlt;
+  function X(nm){ return PL + (nm/totalNm)*(W-PL-PR); }
+  function Y(alt){ return PT + (1 - alt/maxAlt)*(H-PT-PB); }
+  var s = "";
+  /* gridlines + labels */
+  for (var a=0; a<=maxAlt; a+=1000){
+    s += '<line x1="'+PL+'" y1="'+Y(a)+'" x2="'+(W-PR)+'" y2="'+Y(a)+'" stroke="var(--chart-grid)" stroke-width="1"/>';
+    s += '<text x="'+(PL-6)+'" y="'+(Y(a)+4)+'" text-anchor="end" font-size="12" fill="var(--muted)">'+(a===0?"0":fmt(a/1000)+"k")+'</text>';
+  }
+  s += '<text x="14" y="'+(PT+(H-PT-PB)/2)+'" text-anchor="middle" font-size="12" fill="var(--muted)" transform="rotate(-90 14 '+(PT+(H-PT-PB)/2)+')">Altitude (ft)</text>';
+  s += '<line x1="'+PL+'" y1="'+Y(0)+'" x2="'+(W-PR)+'" y2="'+Y(0)+'" stroke="var(--muted)" stroke-width="1.5"/>';
+  /* profile points + segments */
+  var pts = [], segs = [];
+  c.legs.forEach(function(l){
+    var d0 = l.startNm;
+    var rollNm = Math.max(0.4, l.distNm*0.01);
+    var p0 = {d:d0, alt:0}, p1 = {d:d0+rollNm, alt:0},
+        p2 = {d:d0+rollNm+l.climbNm, alt:l.peakAlt},
+        p3 = {d:d0+l.distNm-l.descNm, alt:l.peakAlt},
+        p4 = {d:d0+l.distNm, alt:0};
+    if (p3.d < p2.d) p3.d = p2.d;
+    pts.push(p0,p1,p2,p3,p4);
+    segs.push(
+      {d0:p0.d, d1:p1.d, leg:l.i, phase:"Takeoff roll", label:"Takeoff roll"},
+      {d0:p1.d, d1:p2.d, leg:l.i, phase:"Climb", label:"Climb"},
+      {d0:p2.d, d1:p3.d, leg:l.i, phase:"Cruise", label:"Cruise"},
+      {d0:p3.d, d1:p4.d, leg:l.i, phase:"Descent", label:"Descent"},
+      {d0:p4.d, d1:p4.d, leg:l.i, phase:"Landing", label:"Landing"}
+    );
+  });
+  chart.segments = segs;
+  var pathD = pts.map(function(p,i){ return (i?"L":"M")+X(p.d).toFixed(1)+","+Y(p.alt).toFixed(1); }).join(" ");
+  s += '<path d="'+pathD+' L'+X(c.totalNm).toFixed(1)+','+Y(0)+' L'+X(0).toFixed(1)+','+Y(0)+' Z" fill="var(--accent-soft)" opacity="0.45"/>';
+  s += '<path id="profPath" d="'+pathD+'" fill="none" stroke="var(--chart-line)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+  /* airport labels + stop markers */
+  c.legs.forEach(function(l){
+    s += '<circle cx="'+X(l.startNm)+'" cy="'+Y(0)+'" r="4.5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/>';
+    s += '<text x="'+X(l.startNm)+'" y="'+(H-24)+'" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">'+esc(l.from||"?")+'</text>';
+  });
+  var last = c.legs[c.legs.length-1];
+  if (last){
+    s += '<circle cx="'+X(last.endNm)+'" cy="'+Y(0)+'" r="4.5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/>';
+    s += '<text x="'+X(last.endNm)+'" y="'+(H-24)+'" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">'+esc(last.to||"?")+'</text>';
+    s += '<text x="'+X(last.endNm/2)+'" y="'+(H-6)+'" text-anchor="middle" font-size="12" fill="var(--muted)">Distance (nm) — total '+fmt(c.totalNm,0)+' nm</text>';
+  }
+  /* phase labels on the first leg */
+  var first = c.legs[0];
+  if (first && first.distNm>20){
+    s += '<text x="'+X(first.startNm+first.climbNm/2)+'" y="'+(Y(first.peakAlt/2)-8)+'" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--accent)">Climb</text>';
+    s += '<text x="'+X(first.startNm+first.climbNm+first.cruiseNm/2)+'" y="'+(Y(first.peakAlt)-10)+'" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--accent)">Cruise '+fmt(first.peakAlt,0)+' ft</text>';
+    s += '<text x="'+X(first.endNm-first.descNm/2)+'" y="'+(Y(first.peakAlt/2)-8)+'" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--accent)">Descent</text>';
+  }
+  /* plane */
+  s += '<g id="profPlane" transform="translate('+X(0)+','+Y(0)+')"><g transform="translate(-19,-7) scale(1)"><path d="M1,7 C8,4 20,3.5 30,4.5 L37,3 L38.5,4.5 L31,6.5 L37,8.5 L35.5,10 L28,9 C20,11 8,10.5 1,8.5 Z" fill="var(--magenta)"/><path d="M14,8 L20,14 L24,13 L21,7.5 Z" fill="var(--magenta)"/><path d="M4,6 L7,0 L10,1 L9,5.5 Z" fill="var(--magenta)"/></g></g>';
+  svg.innerHTML = s;
+  chart.pathEl = $("profPath"); chart.planeEl = $("profPlane");
+  chart.durSec = Math.max(15, Math.min(90, state.computed.totalHrs*30));
+  setAnimT(0);
+}
+function phaseAt(nm){
+  for (var i=0;i<chart.segments.length;i++){
+    var sg = chart.segments[i];
+    if (nm>=sg.d0 && nm<=sg.d1+1e-9) return sg;
+  }
+  return chart.segments[chart.segments.length-1] || null;
+}
+function setAnimT(t){
+  chart.animT = Math.max(0, Math.min(1, t));
+  $("scrub").value = Math.round(chart.animT*1000);
+  if (!chart.pathEl) return;
+  var L = chart.pathEl.getTotalLength();
+  var pt = chart.pathEl.getPointAtLength(chart.animT*L);
+  var pt2 = chart.pathEl.getPointAtLength(Math.min(L, chart.animT*L+1));
+  var ang = Math.atan2(pt2.y-pt.y, pt2.x-pt.x)*180/Math.PI;
+  chart.planeEl.setAttribute("transform", "translate("+pt.x+","+pt.y+") rotate("+ang.toFixed(1)+")");
+  var nm = chart.animT*chart.totalNm;
+  var sg = phaseAt(nm);
+  var c = state.computed;
+  var alt = 0;
+  if (sg){
+    /* interpolate altitude along the segment from the path itself */
+    var yAt = pt.y;
+    var svgH = 340, PT=18, PB=44;
+    alt = Math.max(0, (1 - (yAt-PT)/(svgH-PT-PB)) * chart.maxAlt);
+  }
+  var elapsedHrs = chart.animT * (c?c.totalHrs:0);
+  var lbl = $("phaseLabel");
+  if (chart.animT>=1){
+    lbl.innerHTML = "Arrived<small>"+fmtDur(c?c.totalHrs:0)+" total · "+fmt(c?c.totalNm:0,0)+" nm</small>";
+  } else if (sg){
+    var leg = c.legs[sg.leg];
+    lbl.innerHTML = esc(sg.label)+" · Leg "+(sg.leg+1)+" "+esc(leg.from||"?")+" → "+esc(leg.to||"?")+
+      "<small>"+fmt(alt,0)+" ft · "+fmtDur(elapsedHrs)+" in · "+fmt(nm,0)+" nm flown</small>";
+  } else {
+    lbl.innerHTML = "Ready<small>Press play to fly the trip</small>";
+  }
+  syncMapMarker(nm, sg, alt);
+}
+function animTick(ts){
+  if (!chart.playing) return;
+  if (chart._lastTs==null) chart._lastTs = ts;
+  var dt = (ts - chart._lastTs)/1000; chart._lastTs = ts;
+  var nt = chart.animT + dt/chart.durSec;
+  if (nt>=1){ nt = 1; chart.playing = false; $("playBtn").textContent = "↺ Replay flight"; }
+  setAnimT(nt);
+  if (chart.playing) chart.raf = requestAnimationFrame(animTick);
+}
+function togglePlay(){
+  if (chart.playing){ chart.playing = false; cancelAnimationFrame(chart.raf); $("playBtn").textContent = "▶ Play flight"; return; }
+  if (chart.animT>=1) setAnimT(0);
+  chart.playing = true; chart._lastTs = null;
+  $("playBtn").textContent = "⏸ Pause";
+  chart.raf = requestAnimationFrame(animTick);
+}
+
+/* ================= aerial route map ================= */
+/* Leaflet + Esri World Street Map tiles — the same setup as the main
+   app (no key needed). Loads lazily; every failure mode lands on a
+   short note where the map would be, and the profile, journey table
+   and hazards keep working exactly as before:
+   1. the Leaflet script fails to load (CDN blocked or unreachable);
+   2. Leaflet loads but no map tile ever arrives (tile server blocked)
+      — caught by tileerror events, the tile layer's "load" event, and
+      a watchdog timer in case the tile requests hang silently;
+   3. the browser is offline — the note shows immediately. */
+var PLANE_SVG = '<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M13 1.5 C14.6 1.5 15.2 3.5 15.2 6.5 L15.2 10.5 L24 16.5 L24 18.8 L15.2 16 L15.2 21.5 L17.8 23.8 L17.8 25.2 L13 24.2 L8.2 25.2 L8.2 23.8 L10.8 21.5 L10.8 16 L2 18.8 L2 16.5 L10.8 10.5 L10.8 6.5 C10.8 3.5 11.4 1.5 13 1.5 Z" fill="#C2185B" stroke="#ffffff" stroke-width="1"/></svg>';
+var mapCtl = {
+  leaflet:"idle", /* idle | loading | ready | failed */
+  tiles:"unknown", /* unknown | ok | failed */
+  map:null, layer:null, tilesLayer:null, planeMarker:null, planeIconEl:null,
+  routePts:[], loaded:0, errored:0, watchdog:null
+};
+function loadLeaflet(cb){
+  if (mapCtl.leaflet === "ready"){ cb(true); return; }
+  if (mapCtl.leaflet === "failed"){ cb(false); return; }
+  if (mapCtl.leaflet === "loading"){ setTimeout(function(){ loadLeaflet(cb); }, 300); return; }
+  if (typeof L !== "undefined"){ mapCtl.leaflet = "ready"; cb(true); return; }
+  if (typeof navigator !== "undefined" && navigator.onLine === false){ cb(false); return; }
+  mapCtl.leaflet = "loading";
+  var js = document.createElement("script");
+  js.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+  js.onload = function(){ if (mapCtl.leaflet === "loading"){ mapCtl.leaflet = "ready"; cb(true); } };
+  js.onerror = function(){ if (mapCtl.leaflet === "loading"){ mapCtl.leaflet = "failed"; cb(false); } };
+  document.head.appendChild(js);
+  setTimeout(function(){ if (mapCtl.leaflet === "loading"){ mapCtl.leaflet = "failed"; cb(false); } }, 9000);
+}
+function mapUnavailable(msg){
+  var mapEl = $("routeMap"), ph = $("mapPhase"), note = $("routeMapNote");
+  if (mapEl) mapEl.style.display = "none";
+  if (ph) ph.style.display = "none";
+  if (note) note.textContent = msg;
+}
+function mapTilesFailed(){
+  if (mapCtl.tiles === "failed") return;
+  mapCtl.tiles = "failed";
+  if (mapCtl.watchdog){ clearTimeout(mapCtl.watchdog); mapCtl.watchdog = null; }
+  mapUnavailable("Aerial map unavailable — the map tiles could not be loaded. The profile, journey table and hazards below still work.");
+}
+function armMapTileWatchdog(){
+  if (mapCtl.watchdog) clearTimeout(mapCtl.watchdog);
+  mapCtl.watchdog = null;
+  if (mapCtl.tiles !== "unknown") return;
+  mapCtl.watchdog = setTimeout(function(){
+    mapCtl.watchdog = null;
+    if (mapCtl.tiles === "unknown" && mapCtl.loaded === 0) mapTilesFailed();
+  }, 5000);
+}
+function watchMapTileLayer(layer){
+  layer.on("tileload", function(){
+    mapCtl.loaded++;
+    if (mapCtl.tiles === "unknown"){
+      mapCtl.tiles = "ok";
+      if (mapCtl.watchdog){ clearTimeout(mapCtl.watchdog); mapCtl.watchdog = null; }
+    }
+  });
+  layer.on("tileerror", function(){
+    mapCtl.errored++;
+    if (mapCtl.tiles === "unknown" && mapCtl.loaded === 0 && mapCtl.errored >= 2) mapTilesFailed();
+  });
+  layer.on("load", function(){
+    if (mapCtl.tiles === "unknown" && mapCtl.loaded === 0 && mapCtl.errored > 0) mapTilesFailed();
+  });
+}
+/* Great-circle polyline points between two waypoints, sampled about
+   every 50 nm so long routes curve the way they do on the main app. */
+function gcLatLngs(a, b){
+  var dist = haversineNm(a.lat, a.lon, b.lat, b.lon);
+  var n = Math.max(1, Math.min(64, Math.ceil(dist/50)));
+  var out = [];
+  for (var i=0;i<=n;i++){ var p = gcPoint(a.lat, a.lon, b.lat, b.lon, i/n); out.push([p.lat, p.lon]); }
+  return out;
+}
+function renderRouteMap(){
+  var note = $("routeMapNote"), mapEl = $("routeMap");
+  if (!note || !mapEl) return;
+  var legs = state.computed ? state.computed.legs : [];
+  var hasAnyCoords = legs.some(function(l){ return l.hasCoords; });
+  if (!hasAnyCoords){
+    mapUnavailable("No airport positions for this trip — the aerial map needs resolved airport coordinates. The profile, journey table and hazards below still work.");
+    return;
+  }
+  if (typeof navigator !== "undefined" && navigator.onLine === false){
+    mapUnavailable("You're offline — the aerial map needs a connection. The profile, journey table and hazards below still work.");
+    return;
+  }
+  loadLeaflet(function(ok){
+    if (!ok || mapCtl.tiles === "failed"){
+      mapUnavailable("Aerial map unavailable — Leaflet or the map tiles could not be loaded. The profile, journey table and hazards below still work.");
+      return;
+    }
+    try {
+      mapEl.style.display = "";
+      var ph = $("mapPhase"); if (ph) ph.style.display = "";
+      if (!mapCtl.map){
+        mapCtl.map = L.map(mapEl, {scrollWheelZoom:false, zoomControl:false});
+        L.control.zoom({position:"topright"}).addTo(mapCtl.map);
+        mapCtl.tilesLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {maxZoom:18, attribution:"Esri, HERE, Garmin, &copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors, and the GIS user community"});
+        watchMapTileLayer(mapCtl.tilesLayer);
+        mapCtl.tilesLayer.addTo(mapCtl.map);
+        /* If the Leaflet stylesheet was blocked, the map panes are never
+           positioned and the map renders as a broken stack of tiles. */
+        var pane = mapEl.querySelector(".leaflet-pane");
+        if (!pane || window.getComputedStyle(pane).position !== "absolute") throw new Error("leaflet css unavailable");
+      }
+      if (mapCtl.layer) mapCtl.map.removeLayer(mapCtl.layer);
+      mapCtl.layer = L.layerGroup().addTo(mapCtl.map);
+      /* Route geometry from the trip snapshot: waypoint codes in order,
+         plus per-leg spans in nm so the plane marker can be placed. */
+      var codes = [], pts = [];
+      legs.forEach(function(l, i){
+        var raw = trip.legs[i];
+        if (!l.hasCoords) return;
+        if (!codes.length) codes.push({code:l.from, lat:raw.fLat, lon:raw.fLon});
+        codes.push({code:l.to, lat:raw.tLat, lon:raw.tLon});
+        pts.push({d0:l.startNm, d1:l.endNm,
+          from:{lat:raw.fLat, lon:raw.fLon}, to:{lat:raw.tLat, lon:raw.tLon},
+          course:courseDeg(raw.fLat, raw.fLon, raw.tLat, raw.tLon)});
+      });
+      mapCtl.routePts = pts;
+      var latlngs = codes.map(function(c){ return [c.lat, c.lon]; });
+      pts.forEach(function(sg){
+        L.polyline(gcLatLngs(sg.from, sg.to), {color:"#1E5AA8", weight:3}).addTo(mapCtl.layer);
+      });
+      codes.forEach(function(c){
+        L.circleMarker([c.lat, c.lon], {radius:8, color:"#ffffff", weight:2, fillColor:"#1E5AA8", fillOpacity:1})
+          .addTo(mapCtl.layer)
+          .bindTooltip(esc(c.code), {permanent:true, direction:"top", offset:[0,-10], className:"map-tip"});
+      });
+      mapCtl.planeMarker = L.marker([codes[0].lat, codes[0].lon],
+        {icon:L.divIcon({className:"map-plane", html:'<div class="map-plane-icon">'+PLANE_SVG+'</div>', iconSize:[26,26], iconAnchor:[13,13]}),
+         interactive:false, keyboard:false}).addTo(mapCtl.layer);
+      mapCtl.planeIconEl = mapEl.querySelector(".map-plane-icon");
+      mapCtl.map.invalidateSize();
+      if (latlngs.length === 1) mapCtl.map.setView(latlngs[0], 9);
+      else mapCtl.map.fitBounds(L.latLngBounds(latlngs).pad(0.18));
+      note.textContent = "Aerial view — Esri World Street Map. The plane marker follows the profile animation; drag to pan.";
+      armMapTileWatchdog();
+      syncMapMarker(0, phaseAt(0), 0);
+    } catch(e){
+      mapCtl.leaflet = "failed";
+      mapUnavailable("Aerial map unavailable — the map could not be drawn. The profile, journey table and hazards below still work.");
+    }
+  });
+}
+/* Keep the map's plane marker and phase chip in step with the profile
+   animation. Called from setAnimT on every play/scrub step. */
+function syncMapMarker(nm, sg, alt){
+  var mp = $("mapPhase");
+  if (mp){
+    if (chart.animT>=1) mp.textContent = "Arrived";
+    else if (sg) mp.innerHTML = esc(sg.label)+" · "+fmt(alt,0)+" ft";
+    else mp.textContent = "Ready";
+  }
+  var m = mapCtl;
+  if (!m.map || !m.planeMarker || !m.routePts.length) return;
+  var seg = null;
+  for (var i=0;i<m.routePts.length;i++){
+    if (nm>=m.routePts[i].d0 && nm<=m.routePts[i].d1+1e-9){ seg = m.routePts[i]; break; }
+  }
+  if (!seg){ m.planeMarker.setOpacity(0); return; }
+  m.planeMarker.setOpacity(1);
+  var span = seg.d1-seg.d0;
+  var f = span>0 ? Math.max(0, Math.min(1, (nm-seg.d0)/span)) : 0;
+  var pos = gcPoint(seg.from.lat, seg.from.lon, seg.to.lat, seg.to.lon, f);
+  m.planeMarker.setLatLng([pos.lat, pos.lon]);
+  if (m.planeIconEl) m.planeIconEl.style.transform = "rotate("+seg.course.toFixed(0)+"deg)";
+}
+
+/* ================= weather ================= */
+function fetchJSON(url){
+  return fetch(url).then(function(r){ if (!r.ok) throw new Error("HTTP "+r.status); return r.json(); });
+}
+function routeSamplePoints(rawLeg, distNm){
+  var pts = [];
+  if (rawLeg.fLat==null || rawLeg.tLat==null) return pts;
+  var n = Math.max(2, Math.ceil(distNm/5));
+  for (var i=0;i<=n;i++){
+    pts.push(gcPoint(rawLeg.fLat, rawLeg.fLon, rawLeg.tLat, rawLeg.tLon, i/n));
+  }
+  return pts;
+}
+function hazardOverlapsRoute(pts, poly){
+  if (!pts.length || !poly || poly.length<3) return false;
+  for (var i=0;i<pts.length;i++){
+    if (pointInPolygon(pts[i].lat, pts[i].lon, poly)) return true;
+    if (distToPolygonNm(pts[i].lat, pts[i].lon, poly) <= HAZARD_BUFFER_NM) return true;
+  }
+  return false;
+}
+function gairmetAlt(s){
+  if (s==null) return null;
+  s = String(s).trim().toUpperCase();
+  if (s==="SFC") return 0;
+  if (s==="UNL") return 99999;
+  var m = s.match(/^FL(\d+)$/); if (m) return parseInt(m[1],10)*100;
+  if (/^\d{3}$/.test(s)) return parseInt(s,10)*100;
+  if (/^\d+$/.test(s)) return parseInt(s,10);
+  return null;
+}
+function tafCatAtEta(tafEntry, etaMs){
+  if (!tafEntry) return null;
+  if (tafEntry.fcsts){
+    var etaS = Math.floor(etaMs/1000);
+    for (var i=0;i<tafEntry.fcsts.length;i++){
+      var f = tafEntry.fcsts[i];
+      if (f.timeFrom<=etaS && etaS<=f.timeTo){
+        var vis = parseVisib(f.visib);
+        var ceil = ceilingFromClouds(f.clouds);
+        if (vis==null && ceil==null) return null;
+        return {cat:flightCat(vis==null?10:vis, ceil), vis:vis, ceil:ceil};
+      }
+    }
+    return null;
+  }
+  if (tafEntry._fallbackText) return parseTafTextForEta(tafEntry._fallbackText, etaMs);
+  return null;
+}
+/* Fallback TAF parser (MET Norway raw text): find the FM group covering
+   the ETA and read its visibility + ceiling. Best effort — returns null
+   when the text cannot be parsed. */
+function parseTafTextForEta(raw, etaMs){
+  if (!raw) return null;
+  var head = raw.match(/TAF\s+\S+\s+(\d{2})(\d{2})(\d{2})Z\s+(\d{2})(\d{2})\/(\d{2})(\d{2})/);
+  if (!head) return null;
+  var issueDay = parseInt(head[1],10);
+  function segDate(day, hh, mm){
+    var d = new Date();
+    d.setDate(day); d.setHours(parseInt(hh,10), parseInt(mm,10)||0, 0, 0);
+    if (day < issueDay-1) d.setMonth(d.getMonth()+1);
+    if (day > issueDay+1) d.setMonth(d.getMonth()-1);
+    return d.getTime();
+  }
+  var segments = [{start: segDate(parseInt(head[4],10), head[5], "00"), text: raw}];
+  var re = /\bFM(\d{2})(\d{2})(\d{2})\b/g, m, lastIdx = 0;
+  var fmList = [];
+  while ((m = re.exec(raw))) fmList.push({day:parseInt(m[1],10), hh:m[2], mm:m[3], idx:m.index});
+  fmList.forEach(function(fm, i){
+    var segText = raw.slice(fm.idx, i+1<fmList.length ? fmList[i+1].idx : raw.length);
+    segments.push({start: segDate(fm.day, fm.hh, fm.mm), text: segText});
+  });
+  segments.sort(function(a,b){ return a.start-b.start; });
+  var seg = segments[0];
+  for (var i=0;i<segments.length;i++) if (segments[i].start<=etaMs) seg = segments[i];
+  var p = parseRawWx(seg.text);
+  if (p.vis==null && p.ceil==null) return null;
+  return {cat:flightCat(p.vis==null?10:p.vis, p.ceil), vis:p.vis, ceil:p.ceil};
+}
+function metarCat(m){
+  if (!m) return null;
+  if (m._cat) return {cat:m._cat, vis:m.visib, ceil:m._ceil};
+  var vis = parseVisib(m.visib);
+  var ceil = ceilingFromClouds(m.clouds);
+  if (vis==null && ceil==null && m.rawOb){
+    var p = parseRawWx(m.rawOb);
+    vis = p.vis; ceil = p.ceil;
+  }
+  if (vis==null && ceil==null) return null;
+  return {cat:flightCat(vis==null?10:vis, ceil), vis:vis, ceil:ceil};
+}
+function legHazardFlags(l){
+  var wx = state.wx, flags = [];
+  var raw = trip.legs[l.i];
+  if (!wx) return [{cls:"grey", text:"Weather loading…"}];
+  if (!wx.awcOk && !wx.fallbackUsed){
+    flags.push({cls:"grey", text:"Live weather unavailable — check an official briefing"});
+  }
+  var pts = routeSamplePoints(raw, l.distNm);
+  if (!pts.length){
+    flags.push({cls:"grey", text:"Route unknown — hazard check skipped for this leg"});
+  } else {
+    wx.airsigmet.forEach(function(h){
+      var poly = (h.coords||[]).map(function(c){ return {lat:num(c.lat), lon:num(c.lon)}; });
+      if (poly.length<3) return;
+      var low = (h.altitudeLow1==null?0:num(h.altitudeLow1)), high = (h.altitudeHi1==null?99999:num(h.altitudeHi1));
+      if (low > state.cruiseAlt) return; /* hazard band is above this flight */
+      if (!hazardOverlapsRoute(pts, poly)) return;
+      var hz = (h.hazard||"").toUpperCase();
+      var isConv = hz.indexOf("CONVECTIVE")>=0;
+      var red = isConv || h.airSigmetType==="SIGMET" || num(h.severity)>=4;
+      var name = isConv ? "Convective SIGMET" : (h.airSigmetType==="SIGMET" ? "SIGMET" : "AIRMET");
+      var what = hz==="CONVECTIVE" ? "thunderstorms" : hz.toLowerCase();
+      var alt = high>=99999 ? "" : ", tops "+fmt(high,0)+" ft";
+      flags.push({cls:red?"red":"amber", text:name+" "+(h.seriesId||"")+" — "+what+alt});
+    });
+    wx.gairmet.forEach(function(h){
+      var poly = (h.coords||[]).map(function(c){ return {lat:num(c.lat), lon:num(c.lon)}; });
+      if (poly.length<3) return;
+      var top = gairmetAlt(h.top), base = gairmetAlt(h.base);
+      if (base!=null && base > state.cruiseAlt) return;
+      if (top!=null && top < 0) return;
+      if (!hazardOverlapsRoute(pts, poly)) return;
+      var hz = String(h.hazard||"").toUpperCase();
+      var what = hz.indexOf("TURB")===0 ? "turbulence" : hz.indexOf("ICE")===0 ? "icing" : hz==="IFR" ? "IFR conditions" : hz==="M_FZLVL" ? "freezing level" : hz==="SFC_WIND" ? "strong surface wind" : hz.toLowerCase();
+      var sev = String(h.severity||"MOD").toUpperCase();
+      var red = sev==="SEV" || sev==="SEVERE";
+      var band = "";
+      if (base!=null || top!=null) band = " " + (base===0?"surface":fmt(base,0)+" ft") + "–" + (top==null||top>=99999?"unlimited":fmt(top,0)+" ft");
+      flags.push({cls:red?"red":"amber", text:"AIRMET "+what+" ("+sev.toLowerCase()+")"+band});
+    });
+  }
+  /* Destination TAF at ETA */
+  var dest = l.to;
+  var t = tafCatAtEta(wx.taf[dest], l.etaMs);
+  if (t){
+    var det = dest+" at ETA — "+t.cat+(t.ceil!=null?" (ceiling "+fmt(t.ceil,0)+" ft":"")+(t.vis!=null?(t.ceil!=null?", vis ":" (vis ")+fmt(t.vis,1)+" sm":"")+(t.ceil!=null||t.vis!=null?")":"");
+    flags.push({cls:catClass(t.cat), text:det});
+  } else if (wx.awcOk || wx.fallbackUsed){
+    flags.push({cls:"grey", text:"No TAF for "+dest+" at ETA"});
+  }
+  return flags;
+}
+function renderWeather(wx){
+  var html = "";
+  state.computed.legs.forEach(function(l){
+    var flags = legHazardFlags(l);
+    html += "<p><strong>Leg "+(l.i+1)+" "+esc(l.from||"?")+" → "+esc(l.to||"?")+"</strong> — " +
+      flags.map(function(f){ return '<span class="flag '+f.cls+'">'+esc(f.text)+'</span>'; }).join(" ") + "</p>";
+  });
+  if (wx.awcOk){
+    var depCode = trip.legs[0] ? trip.legs[0].from : null;
+    var dm = depCode ? metarCat(wx.metar[depCode]) : null;
+    if (dm) html += "<p>Departure "+esc(depCode)+" now — <span class='flag "+catClass(dm.cat)+"'>"+dm.cat+"</span></p>";
+    html += "<p class='summaryline'>Hazard areas from aviationweather.gov SIGMET/AIRMET (checked "+wx.fetchedAt.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})+"). A flag means the hazard area comes within 15 nm of your route and its altitude band overlaps your flight.</p>";
+  } else if (wx.fallbackUsed){
+    html += "<p class='summaryline'>aviationweather.gov was unreachable, so conditions come from the National Weather Service and MET Norway instead. SIGMET / AIRMET hazard areas are not available from those sources — check them in your official briefing.</p>";
+  } else {
+    html += "<p class='summaryline'>Live weather could not be fetched at all — the estimates above are still-air figures. Get an official briefing before you fly.</p>";
+  }
+  $("hazardList").innerHTML = html;
+  var raw = "";
+  Object.keys(wx.metar||{}).forEach(function(id){
+    var m = wx.metar[id];
+    raw += "<p><strong>"+esc(id)+" METAR</strong></p><pre>"+esc(m.rawOb||"")+"</pre>";
+  });
+  Object.keys(wx.taf||{}).forEach(function(id){
+    var t = wx.taf[id];
+    raw += "<p><strong>"+esc(id)+" TAF</strong></p><pre>"+esc(t.rawTAF||"")+"</pre>";
+  });
+  $("wxRaw").innerHTML = raw || "<p class='summaryline'>No reports fetched.</p>";
+}
+function fetchFallbackWx(ids, wx){
+  var jobs = ids.map(function(id){
+    return Promise.allSettled([
+      fetch("https://api.weather.gov/stations/"+id+"/observations/latest", {headers:{"Accept":"application/geo+json"}}).then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); }),
+      fetch("https://api.met.no/weatherapi/tafmetar/1.0/taf.txt?icao="+id).then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.text(); })
+    ]).then(function(res){
+      if (res[0].status==="fulfilled"){
+        var p = (res[0].value.properties)||{};
+        var parsed = parseRawWx(p.rawMessage||"");
+        wx.metar[id] = {icaoId:id, rawOb:p.rawMessage||"", visib:parsed.vis, _ceil:parsed.ceil,
+          _cat:(parsed.vis!=null||parsed.ceil!=null)?flightCat(parsed.vis==null?10:parsed.vis, parsed.ceil):null};
+      }
+      if (res[1].status==="fulfilled"){
+        wx.taf[id] = {icaoId:id, rawTAF:res[1].value||"", _fallbackText:res[1].value||""};
+      }
+    });
+  });
+  return Promise.all(jobs).then(function(){ return wx; });
+}
+function fetchWeather(){
+  var ids = [];
+  trip.legs.forEach(function(l){ [l.from,l.to].forEach(function(c){ if (c && ids.indexOf(c)<0) ids.push(c); }); });
+  $("wxStatus").textContent = "Fetching live weather…";
+  var wx = {metar:{}, taf:{}, airsigmet:[], gairmet:[], fetchedAt:new Date(), awcOk:false, fallbackUsed:false};
+  if (!ids.length){ state.wx = wx; renderWeather(wx); renderTable(); return Promise.resolve(wx); }
+  var idParam = ids.join(",");
+  return Promise.allSettled([
+    fetchJSON("https://aviationweather.gov/api/data/metar?ids="+encodeURIComponent(idParam)+"&format=json"),
+    fetchJSON("https://aviationweather.gov/api/data/taf?ids="+encodeURIComponent(idParam)+"&format=json"),
+    fetchJSON("https://aviationweather.gov/api/data/airsigmet?format=json"),
+    fetchJSON("https://aviationweather.gov/api/data/gairmet?format=json")
+  ]).then(function(res){
+    var metarOk = res[0].status==="fulfilled", tafOk = res[1].status==="fulfilled";
+    if (metarOk) (res[0].value||[]).forEach(function(m){ wx.metar[m.icaoId]=m; });
+    if (tafOk) (res[1].value||[]).forEach(function(t){ wx.taf[t.icaoId]=t; });
+    if (res[2].status==="fulfilled") wx.airsigmet = res[2].value||[];
+    if (res[3].status==="fulfilled") wx.gairmet = res[3].value||[];
+    wx.awcOk = metarOk || tafOk;
+    if (!wx.awcOk){ wx.fallbackUsed = true; return fetchFallbackWx(ids, wx); }
+    return wx;
+  }).then(function(w){
+    state.wx = w;
+    renderWeather(w); renderTable();
+    $("wxStatus").textContent = "Weather fetched "+w.fetchedAt.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}) + (w.fallbackUsed ? " (fallback sources — aviationweather.gov unreachable)" : " from aviationweather.gov") + ".";
+    return w;
+  }).catch(function(){
+    state.wx = {metar:{}, taf:{}, airsigmet:[], gairmet:[], fetchedAt:new Date(), awcOk:false, fallbackUsed:false};
+    renderWeather(state.wx); renderTable();
+    $("wxStatus").textContent = "Live weather unavailable — estimates are still-air. Get an official briefing before you fly.";
+  });
+}
+
+/* ================= winds aloft (Open-Meteo) ================= */
+function fetchWinds(){
+  var c = state.computed;
+  var level = state.cruiseAlt<=6000 ? "850hPa" : (state.cruiseAlt<=11000 ? "700hPa" : "500hPa");
+  var jobs = c.legs.map(function(l){
+    if (!l.hasCoords || l.course==null) return Promise.resolve(null);
+    var midMs = l.etaMs - (l.totalHrs/2)*3600*1000;
+    var url = "https://api.open-meteo.com/v1/forecast?latitude="+l.midLat.toFixed(2)+"&longitude="+l.midLon.toFixed(2)+
+      "&hourly=wind_speed_850hPa,wind_direction_850hPa,wind_speed_700hPa,wind_direction_700hPa,wind_speed_500hPa,wind_direction_500hPa"+
+      "&wind_speed_unit=kn&forecast_days=3&timezone=UTC";
+    return fetch(url).then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); }).then(function(j){
+      if (!j.hourly || !j.hourly.time || !j.hourly.time.length) return null;
+      var best = 0, bestDiff = Infinity;
+      j.hourly.time.forEach(function(t, i){
+        var d = Math.abs(Date.parse(t+"Z") - midMs);
+        if (d<bestDiff){ bestDiff = d; best = i; }
+      });
+      var spd = j.hourly["wind_speed_"+level][best], dir = j.hourly["wind_direction_"+level][best];
+      if (spd==null || dir==null) return null;
+      var head = spd * Math.cos((dir - l.course)*Math.PI/180);
+      return {gs: Math.max(30, trip.cruiseKt - head), headwindKt: head, level: level};
+    }).catch(function(){ return null; });
+  });
+  return Promise.all(jobs).then(function(res){
+    var changed = false;
+    res.forEach(function(w, i){ if (w){ state.winds[i] = w; changed = true; } });
+    if (changed){ computeTrip(); renderSummary(); renderTable(); buildChart(); }
+    return res;
+  });
+}
+
+/* ================= init ================= */
+function toLocalInputValue(d){
+  function p(n){ return (n<10?"0":"")+n; }
+  return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+"T"+p(d.getHours())+":"+p(d.getMinutes());
+}
+function onInputsChanged(){
+  state.cruiseAlt = Math.max(500, Math.min(45000, num($("inAlt").value)||5000));
+  var dm = $("inDep").value ? new Date($("inDep").value).getTime() : Date.now();
+  state.depMs = isNaN(dm) ? Date.now() : dm;
+  state.climbFpm = Math.max(100, Math.min(6000, num($("inClimb").value)||700));
+  state.winds = {};
+  computeTrip(); renderSummary(); renderTable(); buildChart();
+  clearTimeout(window._wxTimer);
+  window._wxTimer = setTimeout(function(){ fetchWinds(); }, 600);
+}
+function init(){
+  $("inDep").value = toLocalInputValue(new Date());
+  $("inAlt").value = state.cruiseAlt;
+  var cl = CLIMB[trip.profile] || CLIMB.custom;
+  $("inClimb").value = state.climbFpm;
+  $("climbSrc").textContent = cl.src + " Editable.";
+  computeTrip(); renderSummary(); renderTable(); buildChart();
+  renderRouteMap();
+  fetchWeather(); fetchWinds();
+  $("inAlt").addEventListener("change", onInputsChanged);
+  $("inDep").addEventListener("change", onInputsChanged);
+  $("inClimb").addEventListener("change", onInputsChanged);
+  $("refreshWxBtn").addEventListener("click", function(){ state.winds = {}; fetchWeather(); fetchWinds(); });
+  $("playBtn").addEventListener("click", togglePlay);
+  $("scrub").addEventListener("input", function(){ if (chart.playing) togglePlay(); setAnimT(this.value/1000); });
+}
+window.addEventListener("online", function(){
+  if (mapCtl.leaflet === "failed") mapCtl.leaflet = "idle";
+  if (mapCtl.tiles === "failed"){ mapCtl.tiles = "unknown"; mapCtl.loaded = 0; mapCtl.errored = 0; }
+  var mapEl = $("routeMap"), ph = $("mapPhase");
+  if (mapEl) mapEl.style.display = "";
+  if (ph) ph.style.display = "";
+  renderRouteMap();
+});
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+else init();
+</script>
+</body>
+</html>
