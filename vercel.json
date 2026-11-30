@@ -1,0 +1,1 @@
+{"redirects":[{"destination":"https://datumwb.app/$1","has":[{"type":"host","value":"www.datumwb.app"}],"permanent":true,"source":"/(.*)"}]}
